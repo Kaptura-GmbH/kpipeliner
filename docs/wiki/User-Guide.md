@@ -404,7 +404,7 @@ A pipeline can declare which of its nodes are its **inputs** (where data enters)
 |---|---|
 | Undo / Redo | `Ctrl+Z` / `Ctrl+Shift+Z` |
 | Delete node or wire | select it, press `Delete`. Deleting a node also clears every input of the remaining nodes that referenced it (`nodes.<name>.<output>`), so `graph_config.yaml` never keeps a reference to a node that no longer exists |
-| Duplicate node | right-click node → *⧉ Duplicate* |
+| Duplicate node | right-click node → *⧉ Duplicate* — the copy is named `<name>_copy` (`<name>_copy_2`, … if that exists) |
 | Run one node | right-click node → *▶ Run this node* |
 | Freeze / unfreeze a node's cache | right-click node → *🔒/🔓 Freeze/Unfreeze cache*, or the button in the Properties panel |
 | Node context actions | right-click a node |

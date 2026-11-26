@@ -357,6 +357,11 @@ export default function App() {
 
   // Set + persist without touching history (used by undo/redo themselves).
   const applyGraph = useCallback((nds, eds) => {
+    // Current at once, not only after the next render: two quick graph changes (e.g. adding two
+    // nodes from the Components panel) must each build on the other's result — from the stale
+    // `nodes` state the second one picked the same new id and dropped the first node.
+    nodesRef.current = nds
+    edgesRef.current = eds
     setNodes(nds)
     setEdges(eds)
     saveGraph(nds, eds)
@@ -927,11 +932,13 @@ export default function App() {
     axios.get(`${API}/group-component`, { params: { category: nt.group_category || '', name: nt.group_name } })
       .then(r => {
         const tpl = r.data || {}
-        const taken = new Set(nodes.map(n => n.id))
+        // The graph as it is NOW (this runs after the fetch, maybe after other changes).
+        const curNodes = nodesRef.current, curEdges = edgesRef.current
+        const taken = new Set(curNodes.map(n => n.id))
         const gid = uniqueGraphId(tpl.name || nt.group_name, taken)
         const { newNodes, newEdges, missing } = expandGroupTemplate(tpl, gid, taken, pos)
 
-        handleGraphChange([...nodes, ...newNodes], [...edges, ...newEdges])
+        handleGraphChange([...curNodes, ...newNodes], [...curEdges, ...newEdges])
         if (missing.length) {
           setLogs(prev => [...prev, {
             text: `Group component: skipped nodes with missing base types: ${missing.map(m => `${m.name} (${m.type})`).join(', ')}`,
@@ -949,11 +956,16 @@ export default function App() {
   // `skipped` = plain slot-name strings the user chose to leave unbound.
   function createNodeAndGroups(nt, pos, resolved, skipped) {
     const type = nt.type
-    const count = nodes.filter(n => n.data?.node_type === type).length
+    const curNodes = nodesRef.current, curEdges = edgesRef.current
+    const count = curNodes.filter(n => n.data?.node_type === type).length
+    // `<type>_<n>`, n from count+1 upwards until FREE: count+1 alone collided once a node of
+    // that type was deleted or renamed (add_1, add_2, delete add_1 -> count 1 -> add_2 again).
     // Ids must be \w+ (the server refuses anything else): a type directory
     // named with other characters still yields a valid id.
-    const id = `${type}_${count + 1}`.replace(/\W/g, '_')
-    const taken = new Set(nodes.map(n => n.id))
+    const taken = new Set(curNodes.map(n => n.id))
+    let n = count + 1
+    let id = `${type}_${n}`.replace(/\W/g, '_')
+    while (taken.has(id)) id = `${type}_${++n}`.replace(/\W/g, '_')
     taken.add(id)
 
     const allNewNodes = []
@@ -1016,7 +1028,7 @@ export default function App() {
         )),
       },
     }
-    handleGraphChange([...nodes, newNode, ...allNewNodes], [...edges, ...allNewEdges])
+    handleGraphChange([...curNodes, newNode, ...allNewNodes], [...curEdges, ...allNewEdges])
   }
 
   // Walks a node type's declared underlying_groups slots in order. A slot

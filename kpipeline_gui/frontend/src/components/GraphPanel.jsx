@@ -1109,7 +1109,10 @@ function GraphInner({
     const nds = extNodesRef.current, eds = extEdgesRef.current
     const orig = nds.find(n => n.id === nodeId)
     if (!orig) return
-    const newId = `${orig.data?.node_type || orig.id}_copy`
+    // `<name>_copy` (the node's own name, not its type); `_copy_2`, `_copy_3`, ... if taken.
+    const taken = new Set(nds.map(n => n.id))
+    let newId = `${orig.id}_copy`
+    for (let i = 2; taken.has(newId); i++) newId = `${orig.id}_copy_${i}`
     onGraphChange([...nds, {
       ...orig, id: newId, parentNode: undefined, extent: undefined,
       position: { x: (orig.positionAbsolute?.x || orig.position.x) + 40, y: (orig.positionAbsolute?.y || orig.position.y) + 40 },
