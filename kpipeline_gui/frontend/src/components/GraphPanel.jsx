@@ -8,6 +8,7 @@ import ReactFlow, {
   useNodesState,
   useEdgesState,
   useReactFlow,
+  useUpdateNodeInternals,
   ReactFlowProvider,
 } from 'reactflow'
 import IONode from '../nodes/IONode.jsx'
@@ -152,6 +153,7 @@ function GraphInner({
   const [jumpDragFrom, setJumpDragFrom] = useState(null)
   const reactFlowWrapper = useRef(null)
   const { project } = useReactFlow()
+  const updateNodeInternals = useUpdateNodeInternals()
 
   // Always-fresh refs — safe to read inside callbacks & effects
   const extNodesRef = useRef(extNodes)
@@ -820,8 +822,13 @@ function GraphInner({
     // target-role 'jump-in' (which merely receives a drag, doesn't start one).
     if (handleId === 'jump-out' || (handleId === 'jump-in' && handleType === 'source')) {
       setJumpDragFrom(nodeId)
+      // A jump handle is only rendered while its node is hovered, so React Flow never measured
+      // it — and the line that follows the mouse starts from a MEASURED handle: without this
+      // re-measure it is not drawn at all while the user drags a new jump link (see
+      // nodes/useRemeasureHandles.js). One node, once per jump drag; plain hovers stay free.
+      updateNodeInternals(nodeId)
     }
-  }, [])
+  }, [updateNodeInternals])
   const onConnectEnd = useCallback(() => setJumpDragFrom(null), [])
 
   // ── Drag-stop ─────────────────────────────────────────────────────────────

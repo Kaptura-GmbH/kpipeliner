@@ -1,6 +1,7 @@
 import { memo, useState, useCallback } from 'react'
 import { Handle, Position } from 'reactflow'
 import './IONode.css'
+import useRemeasureHandles from './useRemeasureHandles.js'
 
 // Per-handle visual overrides driven by the connected link's `handle_color`/
 // `hide`/selection state (computed in GraphPanel, keyed like connectedHandles:
@@ -47,6 +48,14 @@ const IONode = memo(function IONode({ id, data, selected }) {
       : data.is_output ? '#2e7d46'
       : (data.color || '#2d4a6b')
   const connected = new Set(data.connectedHandles || [])
+  const showJumpOut = Boolean(data._showJumpOut || connected.has('src:jump-out'))
+  const showJumpIn = Boolean(data._showJumpIn || connected.has('tgt:jump-in'))
+  // Every handle that STAYS rendered (a jump port once it is linked, the inputs/outputs) — when
+  // this changes, React Flow must measure the node again (see useRemeasureHandles), or a new link
+  // to a just-revealed jump port is not drawn. Ports shown only while hovered are left out: no link
+  // uses them yet, and re-measuring on every hover would cost a redraw of the whole graph.
+  useRemeasureHandles(id, [connected.has('src:jump-out') ? 'jump-out' : '', connected.has('tgt:jump-in') ? 'jump-in' : '',
+    ...(data.inputs || []).map(n => 'in:' + n), ...(data.outputs || []).map(n => 'out:' + n)].join('|'))
 
   const onDoubleClick = useCallback(() => setEditing(true), [])
 
@@ -105,7 +114,7 @@ const IONode = memo(function IONode({ id, data, selected }) {
             plain hover, data._showJumpIn while dragging from a jump-out).
             Positioned on the title-bar edge, same x as regular output/input
             handles (right/left respectively). */}
-        {(data._showJumpOut || connected.has('src:jump-out')) && (
+        {showJumpOut && (
           <Handle
             type="source"
             position={Position.Right}
@@ -116,7 +125,7 @@ const IONode = memo(function IONode({ id, data, selected }) {
             onClick={e => { e.stopPropagation(); data.onHandleClick?.(id, 'src', 'jump-out') }}
           />
         )}
-        {(data._showJumpIn || connected.has('tgt:jump-in')) && (
+        {showJumpIn && (
           <Handle
             type="target"
             position={Position.Left}

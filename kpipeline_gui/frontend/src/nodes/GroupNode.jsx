@@ -1,6 +1,7 @@
 import { memo, useState } from 'react'
 import { Handle, Position, NodeResizer } from 'reactflow'
 import './GroupNode.css'
+import useRemeasureHandles from './useRemeasureHandles.js'
 
 // Per-handle visual overrides driven by the connected link's `handle_color`/
 // `hide`/selection state — same scheme as IONode.jsx's handleVars() (kept as
@@ -171,6 +172,16 @@ const GroupNode = memo(function GroupNode({ id, data, selected }) {
   const groupInputs = data.group_inputs || []
   const groupOutputs = data.group_outputs || []
   const connectedHandles = new Set(data.connectedHandles || [])
+  // Every handle that STAYS rendered (a jump handle once it is linked, the ports, a folded group's
+  // external handles) — when this changes, React Flow must measure the group again
+  // (see useRemeasureHandles), or a link to a new port / revealed jump handle is not drawn.
+  // Jump handles shown only while hovered are left out (no link uses them; see IONode.jsx).
+  const jumpLinked = ['tgt:jump-in', 'src:jump-in', 'tgt:jump-out', 'src:jump-out']
+    .map(h => (connectedHandles.has(h) ? h : ''))
+  useRemeasureHandles(id, [folded ? 'folded' : 'open', ...jumpLinked,
+    ...groupInputs.map(n => 'gin-' + n), ...groupOutputs.map(n => 'gout-' + n),
+    ...(folded ? externalInputs.map(h => 'ext-in-' + h.id).concat(externalOutputs.map(h => 'ext-out-' + h.id)) : []),
+  ].join('|'))
 
   // Both rings are computed here (not left as separate CSS class rules) so
   // they can coexist: an inline `style.boxShadow` fully replaces whatever a
