@@ -514,8 +514,8 @@ mcp = [
 [package.metadata]
 requires-dist = [
     { name = "fastapi", specifier = ">=0.111.0" },
-    { name = "kwebui", marker = "python_full_version >= '3.12' and extra == 'all'", specifier = ">=1.0.0" },
-    { name = "kwebui", marker = "python_full_version >= '3.12' and extra == 'kwui'", specifier = ">=1.0.0" },
+    { name = "kwebui", marker = "python_full_version >= '3.12' and extra == 'all'", specifier = ">=1.0.1" },
+    { name = "kwebui", marker = "python_full_version >= '3.12' and extra == 'kwui'", specifier = ">=1.0.1" },
     { name = "mcp", marker = "extra == 'all'", specifier = ">=2.0.0" },
     { name = "mcp", marker = "extra == 'mcp'", specifier = ">=2.0.0" },
     { name = "psutil", specifier = ">=5.9" },
@@ -528,7 +528,7 @@ provides-extras = ["all", "kwui", "mcp"]
 
 [[package]]
 name = "kwebui"
-version = "1.0.0"
+version = "1.0.1"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "fastapi" },
@@ -536,9 +536,9 @@ dependencies = [
     { name = "uvicorn", extra = ["standard"] },
     { name = "websockets", version = "17.2", source = { registry = "https://pypi.org/simple" } },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/4d/3d/3959b0abd31b25dce094b4bacfb49efb215e307bffd750a76c51e98e6fce/kwebui-1.0.0.tar.gz", hash = "sha256:cbaddb4ee5c02ce33ee24eb0b6d471cb813c8e6efffff24129001db9002a6387", size = 827802, upload-time = "2026-10-19T10:11:55.429Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/3d/0a/cc133d7e2ec60c56047e2319424f460561992a2610ff2fed409f1767df5b/kwebui-1.0.1.tar.gz", hash = "sha256:49348fa5c8d972c4e46044cf523e4c9551db8f774f766456d4b3761c7edaf594", size = 828481, upload-time = "2026-11-26T11:47:35.119Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a9/a6/bf880d94a9da56978d9de319d858751a3cbba1872ff69011cfc6472d60f4/kwebui-1.0.0-py3-none-any.whl", hash = "sha256:777cba3cb9d84e4cf38465473cad24e6eeeef892550f60cb214d3cd4cc8cd95d", size = 273492, upload-time = "2026-10-19T10:11:52.936Z" },
+    { url = "https://files.pythonhosted.org/packages/9d/1d/d3465bec8f8e52293ec4d10186285295b2d8571c4aa72aa1582a30c148a4/kwebui-1.0.1-py3-none-any.whl", hash = "sha256:5abd3f36cd08273821fd6f34a412ef36e5ebc3c32dbfb56f2d507978b636236e", size = 274086, upload-time = "2026-11-26T11:47:33.687Z" },
 ]
 
 [[package]]
