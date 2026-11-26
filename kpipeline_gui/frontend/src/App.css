@@ -544,3 +544,20 @@
 }
 .btn.btn-cancel { background: transparent; border-color: #4a5568; color: #a0aec0; }
 .btn.btn-cancel:hover { background: #2d3748; }
+
+/* Externs section (ExternsSection.jsx) */
+.extern-row-name { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; color: #cbb8ff !important; }
+.pipeline-hint-warn { color: #f6ad55; }
+.comp-extern-value {
+  margin-left: auto; max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; color: #a0aec0;
+}
+
+/* TerminalPanel: shown while the user has scrolled up (the log then stops following new lines) */
+.terminal-panel { position: relative; }
+.terminal-latest-btn {
+  position: absolute; right: 18px; bottom: 10px; z-index: 5;
+  padding: 3px 10px; font-size: 11px; border-radius: 12px; cursor: pointer;
+  background: #2b6cb0; color: #fff; border: 1px solid #4299e1; box-shadow: 0 2px 6px rgba(0,0,0,.4);
+}
+.terminal-latest-btn:hover { background: #3182ce; }

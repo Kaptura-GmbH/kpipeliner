@@ -1,0 +1,40 @@
+.extern-node {
+  min-width: 130px;
+  max-width: 240px;
+  background: #1f2a3a;
+  border: 1.5px solid #8b6fd6;
+  border-radius: 8px;
+  color: #e2e8f0;
+  font-size: 11px;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.35);
+}
+.extern-node-selected { box-shadow: 0 0 0 2px #b9a4f0; }
+.extern-node-missing { border-style: dashed; border-color: #c53030; }
+.extern-node-header {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 4px 8px;
+  background: #3b2f63;
+  border-radius: 6px 6px 0 0;
+}
+.extern-node-tag {
+  font-size: 9px;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #cbb8ff;
+}
+.extern-node-name { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.extern-node-body {
+  position: relative;
+  padding: 6px 14px 6px 8px;
+}
+.extern-node-value {
+  display: block;
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  color: #a0aec0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.extern-node-missing .extern-node-value { color: #fc8181; }

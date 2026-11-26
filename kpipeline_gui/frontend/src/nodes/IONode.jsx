@@ -9,7 +9,7 @@ import useRemeasureHandles from './useRemeasureHandles.js'
 // colors are !important (needed to beat ReactFlow's own inline handle
 // styles) — plain inline style properties can't win against that, but a var()
 // fallback inside an !important rule can be overridden by setting the var.
-function handleVars(data, key) {
+export function handleVars(data, key) {
   const color = data.handleColors?.[key]
   const hiddenRing = data.handleHighlights?.has(key)
   const selected = data.handleSelected?.has(key)

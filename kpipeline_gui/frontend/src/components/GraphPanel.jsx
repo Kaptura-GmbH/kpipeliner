@@ -13,19 +13,23 @@ import ReactFlow, {
 } from 'reactflow'
 import IONode from '../nodes/IONode.jsx'
 import GroupNode from '../nodes/GroupNode.jsx'
+import ExternNode from '../nodes/ExternNode.jsx'
 import { compareCategories } from './ComponentPanel.jsx'
 
 const nodeTypes = {
   ioNode: IONode,
   groupNode: GroupNode,
+  externNode: ExternNode,
 }
 
 const REF_RE = /^nodes\.\w+\.\w+$/
+// `extern.<name>`: an input wired to the extern node `extern__<name>` (see ExternNode.jsx).
+const EXTERN_REF_RE = /^extern\.(\w+)$/
 const EMPTY_HANDLE_COLORS = {}
 const EMPTY_HANDLE_SET = new Set()
 
 // ── Context menu ───────────────────────────────────────────────────────────
-function ContextMenu({ x, y, nodeId, ioFlags, frozen, canEditUI, nodeTypes: ntypes, onClose, onEditUI, onAddNode, onDeleteNode, onRunNode, onAddGroup, onDuplicateNode, onRemoveFromGroup, onToggleIOFlag }) {
+function ContextMenu({ x, y, nodeId, isExtern, ioFlags, frozen, canEditUI, nodeTypes: ntypes, onClose, onEditUI, onAddNode, onDeleteNode, onRunNode, onAddGroup, onDuplicateNode, onRemoveFromGroup, onToggleIOFlag }) {
   const [expandedCat, setExpandedCat] = useState(null)
   const cats = {}
   ntypes.forEach(nt => {
@@ -40,8 +44,12 @@ function ContextMenu({ x, y, nodeId, ioFlags, frozen, canEditUI, nodeTypes: ntyp
         {nodeId ? (
           <>
             <div className="ctx-menu-label">Node: {nodeId}</div>
-            <div className="ctx-menu-item" onClick={() => { onRunNode(nodeId); onClose() }}>▶ Run this node</div>
-            <div className="ctx-menu-item" onClick={() => { onDuplicateNode(nodeId); onClose() }}>⧉ Duplicate</div>
+            {!isExtern && (   /* an extern node runs nothing, and there is one per extern */
+              <>
+                <div className="ctx-menu-item" onClick={() => { onRunNode(nodeId); onClose() }}>▶ Run this node</div>
+                <div className="ctx-menu-item" onClick={() => { onDuplicateNode(nodeId); onClose() }}>⧉ Duplicate</div>
+              </>
+            )}
             {canEditUI && (
               <div className="ctx-menu-item" onClick={() => { onEditUI(nodeId); onClose() }}>✎ Edit UI</div>
             )}
@@ -82,7 +90,7 @@ function ContextMenu({ x, y, nodeId, ioFlags, frozen, canEditUI, nodeTypes: ntyp
                 {expandedCat === cat && nodes.map(n => (
                   <div key={n.type} className="ctx-menu-item ctx-node-entry" title={n.description}
                     onClick={() => { onAddNode(n.type); onClose() }}>
-                    ◈ {n.type}
+                    {n.is_extern ? `❖ ${n.extern_name}` : `◈ ${n.type}`}
                   </div>
                 ))}
               </div>
@@ -963,7 +971,13 @@ function GraphInner({
     // away with the node, but the reference string in input_values is what the
     // server writes to graph_config.yaml — left alone it would be saved pointing
     // at a node that no longer exists.
-    const refOf = v => (typeof v === 'string' && REF_RE.test(v)) ? v.split('.')[1] : null
+    // (`extern.<name>` counts as a reference to the extern node `extern__<name>`.)
+    const refOf = v => {
+      if (typeof v !== 'string') return null
+      if (REF_RE.test(v)) return v.split('.')[1]
+      const m = EXTERN_REF_RE.exec(v)
+      return m ? 'extern__' + m[1] : null
+    }
     const dropRefs = n => {
       const iv = n.data?.input_values
       if (!iv || !Object.values(iv).some(v => idSet.has(refOf(v)))) return n
@@ -1040,6 +1054,7 @@ function GraphInner({
     e.preventDefault(); e.stopPropagation()
     setCtxMenu({
       x: e.clientX, y: e.clientY, nodeId: node.id, hasParent: !!node.parentNode,
+      isExtern: node.type === 'externNode',
       // Pipeline input/output marking applies to executable nodes only.
       ioFlags: node.type === 'ioNode'
         ? { isInput: !!node.data?.is_input, isOutput: !!node.data?.is_output }
@@ -1146,7 +1161,7 @@ function GraphInner({
 
       {ctxMenu && (
         <ContextMenu
-          x={ctxMenu.x} y={ctxMenu.y} nodeId={ctxMenu.nodeId} ioFlags={ctxMenu.ioFlags} frozen={ctxMenu.frozen ?? null} nodeTypes={ntypes}
+          x={ctxMenu.x} y={ctxMenu.y} nodeId={ctxMenu.nodeId} isExtern={ctxMenu.isExtern} ioFlags={ctxMenu.ioFlags} frozen={ctxMenu.frozen ?? null} nodeTypes={ntypes}
           canEditUI={kwuiDesign && !!ctxMenu.isKwui}
           onEditUI={() => editNodeUI(ctxMenu.nodeType)}
           onToggleIOFlag={onToggleIOFlag}

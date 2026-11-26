@@ -485,6 +485,10 @@ export default function App() {
   }
 
   function handleRun(debug = false, ignoreNodeEnv = false) {
+    if (selectedNode?.type === 'externNode') {
+      setLogs(prev => [...prev, { text: 'An extern node runs nothing — select a pipeline node to run it.', cls: 'log-warn' }])
+      return
+    }
     if (selectedNode) {
       requestNodeRun(selectedNode.id, debug, ignoreNodeEnv)
     } else {
@@ -1044,9 +1048,47 @@ export default function App() {
     }
   }
 
+  // An extern was added / changed / deleted in a panel: refresh the Components panel and the
+  // extern nodes on the canvas. A deleted one loses its canvas node, its wires and every node
+  // input that used it (like deleting a node — see GraphPanel onNodesDelete).
+  function handleExternsChange(list, deleted) {
+    axios.get(`${API}/nodes`).then(r => setNodeTypes(r.data)).catch(() => {})
+    const values = Object.fromEntries((list || []).map(e => [e.name, e.value]))
+    let nds = nodesRef.current, eds = edgesRef.current
+    if (deleted) {
+      const id = 'extern__' + deleted
+      const ref = 'extern.' + deleted
+      nds = nds.filter(n => n.id !== id).map(n => {
+        const iv = n.data?.input_values
+        if (!iv || !Object.values(iv).includes(ref)) return n
+        return { ...n, data: { ...n.data, input_values: Object.fromEntries(
+          Object.entries(iv).map(([k, v]) => [k, v === ref ? null : v])) } }
+      })
+      eds = eds.filter(e => e.source !== id)
+      if (selectedNode?.id === id) setSelectedNode(null)
+    }
+    nds = nds.map(n => (n.type === 'externNode'
+      ? { ...n, data: { ...n.data, value: values[n.data?.extern_name], missing: !(n.data?.extern_name in values) } }
+      : n))
+    handleGraphChange(nds, eds)
+  }
+
   function addNodeOfType(type, pos) {
     const nt = nodeTypes.find(n => n.type === type)
     if (!nt) return
+    if (nt.is_extern) {
+      // One canvas node per extern (its wires are saved as `extern.<name>` inputs).
+      const id = 'extern__' + nt.extern_name
+      if (nodesRef.current.some(n => n.id === id)) {
+        setLogs(prev => [...prev, { text: `Extern '${nt.extern_name}' is already on the canvas.`, cls: 'log-warn' }])
+        return
+      }
+      handleGraphChange([...nodesRef.current, {
+        id, type: 'externNode', position: pos,
+        data: { label: nt.extern_name, extern_name: nt.extern_name, value: nt.value, missing: false },
+      }], edgesRef.current)
+      return
+    }
     if (nt.is_group) {
       addGroupComponent(nt, pos)
       return
@@ -1204,6 +1246,7 @@ export default function App() {
             frozenIds={nodes.filter(n => n.type === 'ioNode' && n.data?.frozen).map(n => n.id)}
             onSetFrozen={handleSetFrozen}
             onPaletteChange={() => axios.get(`${API}/nodes`).then(r => setNodeTypes(r.data)).catch(() => {})}
+            onExternsChange={handleExternsChange}
           />
         </div>
       )}

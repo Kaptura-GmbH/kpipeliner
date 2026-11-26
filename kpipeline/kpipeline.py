@@ -43,6 +43,7 @@ import yaml
 from kpipeline import KNode, KGraph, KParameter, NodeState, PipelineExecutor
 from kpipeline.src.kgraph import InvalidNameError, is_valid_name
 from kpipeline.src.knode import IGNORE_NODE_ENV_VAR, GUI_ACTIVE_PYTHON_VAR
+from kpipeline.src.kextern import extern_ref_name, read_extern
 from kpipeline.src.kbase_nodes import (
     get_default_base_nodes_dir, scan_base_nodes, find_node_dir,
 )
@@ -287,7 +288,7 @@ class Pipeliner:
         node.env_manager = None
         node.env_directory = '.venv'
         node.requirements = None
-        node.externals = graph.externals
+        node.extern = graph.externals
         node.uuid = graph.externals.get('uuid', '123456789')
         node.node_dir = node_dir
         node.gui = {'position': [0, 0], 'color': None}
@@ -732,7 +733,19 @@ class Pipeliner:
                         else:
                             params[inp_name] = has_cache
             else:
-                params[inp_name] = inp_param.value
+                ext_name = extern_ref_name(inp_param.value)
+                if ext_name is None:
+                    params[inp_name] = inp_param.value
+                else:
+                    # `extern.<name>`: the CURRENT value of extern/<name>.yaml, read now (an
+                    # edit in the GUI applies to the next node run). No dependency, no cache.
+                    found, ext_val = read_extern(ext_name)
+                    if found:
+                        params[inp_name] = ext_val
+                    else:
+                        print(f"  Warning: input '{inp_name}' of '{node_name}' uses extern "
+                              f"'{ext_name}', which does not exist (extern/{ext_name}.yaml) — "
+                              f"the input is left unset.")
         if ref_sources:
             params['input_sources'] = json.dumps(ref_sources)
 

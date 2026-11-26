@@ -51,6 +51,11 @@ sys.path.insert(0, PIPELINER_DIR)
 from kpipeline import KGraph  # noqa: E402
 from kpipeline.src.kgraph import is_valid_name  # noqa: E402
 from kpipeline.src import kyaml  # noqa: E402
+from kpipeline.src.kextern import (  # noqa: E402
+    list_externs, write_extern, delete_extern, extern_ref, extern_ref_name, NAME_RE as EXTERN_NAME_RE)
+
+#: Canvas id of the extern node for extern `name` (one per extern; type 'externNode').
+EXTERN_NODE_PREFIX = 'extern__'
 from kpipeline.src.knode import (  # noqa: E402
     _LEVEL_NAME_TO_NUM, IGNORE_NODE_ENV_VAR, GUI_ACTIVE_PYTHON_VAR)
 from kpipeline.src.kbase_nodes import (  # noqa: E402
@@ -613,6 +618,43 @@ async def save_pipeline_settings(body: dict):
     return _pipeline_settings_response(cfg)
 
 
+# ---------------------------------------------------------------------------
+# Externs: extern/<name>.yaml (`value: "..."`) — self.extern[...] in node code, `extern.<name>`
+# as an input value, extern nodes on the canvas (kextern.py)
+# ---------------------------------------------------------------------------
+
+@app.get('/api/externs')
+def get_externs():
+    return JSONResponse({'ok': True, 'externs': list_externs(_workdir)})
+
+
+@app.post('/api/externs')
+async def save_extern(body: dict):
+    """Create or change one extern: {"name": ..., "value": ...} (value stored as text)."""
+    name = str(body.get('name') or '').strip()
+    value = body.get('value')
+    if not EXTERN_NAME_RE.match(name):
+        return JSONResponse({'ok': False, 'msg': 'An extern name may only contain letters, digits and _.'},
+                            status_code=400)
+    if isinstance(value, (dict, list)):
+        return JSONResponse({'ok': False, 'msg': 'An extern value is a single text value.'}, status_code=400)
+    write_extern(name, '' if value is None else value, _workdir)
+    return JSONResponse({'ok': True, 'externs': list_externs(_workdir)})
+
+
+@app.delete('/api/externs/{name}')
+async def remove_extern(name: str):
+    """Delete extern/<name>.yaml (the GUI asks first). uuid is refused: it names the cache folder."""
+    if not EXTERN_NAME_RE.match(name):
+        return JSONResponse({'ok': False, 'msg': f'Invalid extern name {name!r}.'}, status_code=400)
+    if name == 'uuid':
+        return JSONResponse({'ok': False, 'msg': 'uuid cannot be deleted: it names the cache folder.'},
+                            status_code=400)
+    if not delete_extern(name, _workdir):
+        return JSONResponse({'ok': False, 'msg': f'No extern {name!r}.'}, status_code=404)
+    return JSONResponse({'ok': True, 'externs': list_externs(_workdir)})
+
+
 @app.get('/api/nodes')
 def get_nodes():
     graph = KGraph(verbose=False)
@@ -623,7 +665,12 @@ def get_nodes():
             graph.load_from_yaml(_graph_config_path())
         except Exception:
             pass
-    return JSONResponse(graph.list_available_node_types() + _list_group_components())
+    externs = [{
+        'type': f"extern:{e['name']}", 'description': f"Extern value: {e['value']}",
+        'category': 'extern', 'inputs': [], 'input_types': {}, 'outputs': ['value'],
+        'default': {}, 'caption': '', 'is_extern': True, 'extern_name': e['name'], 'value': e['value'],
+    } for e in list_externs(_workdir)]
+    return JSONResponse(graph.list_available_node_types() + _list_group_components() + externs)
 
 
 @app.get('/api/graph')
@@ -784,6 +831,12 @@ def get_graph():
         node_type_cfg_cache[ntype] = result
         return result
 
+    # Extern nodes (`extern_nodes:` — GUI-only value sources, see kextern.py): one per extern name.
+    extern_values = {e['name']: e['value'] for e in list_externs(_workdir)}
+    extern_nodes_cfg = [x for x in (cfg.get('extern_nodes') or [])
+                        if isinstance(x, dict) and EXTERN_NAME_RE.match(str(x.get('name', '')))]
+    extern_on_canvas = {x['name'] for x in extern_nodes_cfg}
+
     all_node_names = {n.get('name') for n in cfg.get('nodes', []) or []}
     for node_cfg in cfg.get('nodes', []) or []:
         nid = node_cfg['name']
@@ -884,6 +937,15 @@ def get_graph():
             val = inp.get('value')
             if (nid, inp['name']) in covered:
                 continue  # input is routed through a group port — link edge below
+            ext = extern_ref_name(val)
+            if ext is not None and ext in extern_on_canvas:
+                src = EXTERN_NODE_PREFIX + ext
+                edges.append({
+                    'id': f'e_{src}_{nid}_value_{inp["name"]}', 'source': src, 'target': nid,
+                    'sourceHandle': 'value', 'targetHandle': inp['name'],
+                    'data': _edge_data(src, 'value', nid, inp['name']),
+                })
+                continue
             if isinstance(val, str):
                 m = ref_re.match(val)
                 if m:
@@ -932,6 +994,22 @@ def get_graph():
                 'highlight_color': grp.get('highlight_color'),
             },
         })
+
+    # After the groups: a node inside a group must come after its parent.
+    for x in extern_nodes_cfg:
+        pos = x.get('position') or [0, 0]
+        ext_node = {
+            'id': EXTERN_NODE_PREFIX + x['name'],
+            'type': 'externNode',
+            'position': {'x': pos[0], 'y': pos[1]},
+            'data': {'label': x['name'], 'extern_name': x['name'],
+                     'value': extern_values.get(x['name']),
+                     'missing': x['name'] not in extern_values},
+        }
+        if x.get('group'):
+            ext_node['parentNode'] = x['group']
+            ext_node['extent'] = 'parent'
+        nodes.append(ext_node)
 
     for l in group_links:
         edges.append({
@@ -1148,10 +1226,15 @@ async def save_graph(request_data: dict):
 
     cfg_nodes = []
     cfg_groups = []
+    # Extern nodes: GUI-only value sources. An input wired to one (directly or through group
+    # ports) is saved as `extern.<name>`; the nodes themselves go to `extern_nodes:`.
+    extern_ids = {n['id']: (n.get('data') or {}).get('extern_name')
+                  for n in rf_nodes if n.get('type') == 'externNode'}
+    cfg_extern_nodes = []
     # Node ids being saved: a typed-in `nodes.X.Y` input value whose X is not
     # among them (X was deleted, or the file already carried a stale reference)
     # is dropped instead of written — it would point at nothing.
-    saved_ids = {n['id'] for n in rf_nodes if n.get('type') != 'groupNode'}
+    saved_ids = {n['id'] for n in rf_nodes if n.get('type') not in ('groupNode', 'externNode')}
     ref_re = re.compile(r'^nodes\.(\w+)\.(\w+)$')
 
     def _dangling(value):
@@ -1164,6 +1247,15 @@ async def save_graph(request_data: dict):
         pos = n.get('position', {'x': 0, 'y': 0})
         color = n.get('data', {}).get('color')
         parent = n.get('parentNode')
+
+        if n.get('type') == 'externNode':
+            ename = extern_ids.get(nid)
+            if ename and EXTERN_NAME_RE.match(str(ename)):
+                entry = {'name': ename, 'position': [pos.get('x', 0), pos.get('y', 0)]}
+                if parent:
+                    entry['group'] = parent
+                cfg_extern_nodes.append(entry)
+            continue
 
         if n.get('type') == 'groupNode':
             cfg_groups.append({
@@ -1196,7 +1288,9 @@ async def save_graph(request_data: dict):
             key = (nid, inp)
             if key in edge_map:
                 resolved = edge_map[key]
-                if resolved is not None:
+                if resolved is not None and resolved[0] in extern_ids:
+                    inputs.append({'name': inp, 'value': extern_ref(extern_ids[resolved[0]])})
+                elif resolved is not None:
                     inputs.append({'name': inp, 'value': f'nodes.{resolved[0]}.{resolved[1]}'})
                 else:
                     # Connected to a group port whose chain is not fed yet —
@@ -1245,14 +1339,14 @@ async def save_graph(request_data: dict):
     # GUI nodes (they survive renames/deletes for free) and are persisted as
     # the top-level `inputs`/`outputs` name lists.
     cfg['inputs'] = [n['id'] for n in rf_nodes
-                     if n.get('type') != 'groupNode' and n.get('data', {}).get('is_input')]
+                     if n.get('type') not in ('groupNode', 'externNode') and n.get('data', {}).get('is_input')]
     cfg['outputs'] = [n['id'] for n in rf_nodes
-                      if n.get('type') != 'groupNode' and n.get('data', {}).get('is_output')]
+                      if n.get('type') not in ('groupNode', 'externNode') and n.get('data', {}).get('is_output')]
     # Frozen markers live as a `frozen` flag on the GUI node (same pattern as
     # is_input/is_output) and are persisted as the top-level `frozen_nodes`
     # list that kgraph.KGraph / kpipeline.py clean logic already reads.
     cfg['frozen_nodes'] = [n['id'] for n in rf_nodes
-                           if n.get('type') != 'groupNode' and n.get('data', {}).get('frozen')]
+                           if n.get('type') not in ('groupNode', 'externNode') and n.get('data', {}).get('frozen')]
     if cfg_groups:
         cfg['groups'] = cfg_groups
     elif 'groups' in cfg:
@@ -1261,6 +1355,11 @@ async def save_graph(request_data: dict):
         cfg['group_links'] = group_links
     elif 'group_links' in cfg:
         del cfg['group_links']
+    # Written only while there is one (every other pipeline's file stays byte-identical).
+    if cfg_extern_nodes:
+        cfg['extern_nodes'] = cfg_extern_nodes
+    elif 'extern_nodes' in cfg:
+        del cfg['extern_nodes']
     if jump_links:
         cfg['jump_links'] = jump_links
     elif 'jump_links' in cfg:

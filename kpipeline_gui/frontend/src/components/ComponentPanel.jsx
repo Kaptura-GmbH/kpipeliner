@@ -63,8 +63,11 @@ export default function ComponentPanel({ nodeTypes, onAddNode }) {
               onDragStart={e => handleDragStart(e, n.type)}
               onClick={() => onAddNode(n.type)}
             >
-              <span className="node-icon">{n.is_group ? '⊞' : '◈'}</span>
-              {n.type}
+              <span className="node-icon">{n.is_group ? '⊞' : n.is_extern ? '❖' : '◈'}</span>
+              {n.is_extern ? n.extern_name : n.type}
+              {n.is_extern && (
+                <span className="comp-extern-value" title={`extern.${n.extern_name} = ${n.value ?? ''}`}>{String(n.value ?? '')}</span>
+              )}
               {n.kwui && (
                 <span className="comp-kwui-badge" title="kwui-enabled: builds a web UI via self.ui in a `kpl run --kwui` run">
                   UI

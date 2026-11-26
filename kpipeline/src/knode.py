@@ -556,13 +556,14 @@ class KNode:
             if resolved:
                 self.node_dir = resolved
 
-        # Load externals
+        # The pipeline's externs, {name: value} from extern/<name>.yaml — self.extern['uuid'] etc.
+        # (an input wired to an extern, `extern.<name>`, is resolved by the runner instead).
         if externals is not None:
-            self.externals = externals
+            self.extern = externals
         else:
-            self.externals = self._load_externals()
+            self.extern = self._load_extern()
 
-        self.uuid = self.externals.get('uuid', '123456789') if self.externals else '123456789'
+        self.uuid = self.extern.get('uuid', '123456789') if self.extern else '123456789'
 
         # Load node config from the node directory
         config_path = os.path.join(self.node_dir, 'node_config.yaml')
@@ -603,7 +604,7 @@ class KNode:
     # Internals
     # ------------------------------------------------------------------
 
-    def _load_externals(self):
+    def _load_extern(self):
         externals = {}
         extern_dir = os.path.join(os.getcwd(), 'extern')
         if not os.path.exists(extern_dir):

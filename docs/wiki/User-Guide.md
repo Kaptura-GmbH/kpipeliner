@@ -65,6 +65,7 @@ The old `./install.sh` still works for that checkout, but is no longer needed.
 | **Connection / reference** | An input can take the value of another node's output. In YAML this is written as `nodes.<node_name>.<output_name>`; in the GUI you simply draw a wire. |
 | **Cache** | Every node writes its outputs to `cache/<uuid>/<node_name>/`. Cached results are reused on the next run, so only stale parts of the pipeline are recomputed. `cache/` (and `data/`) can be relocated via `cache_dir` / `data_dir` in `graph_config.yaml` (see [Reference](#6-reference)). |
 | **UUID** | Each pipeline directory gets a unique id (`extern/uuid.yaml`) which namespaces its cache. |
+| **Extern** | A named value of the pipeline, stored in `extern/<name>.yaml` (`uuid` is one). Node code reads it as `self.extern['name']`; an input set to `extern.<name>` (in the GUI: wired from an extern node) gets its current value when the node runs. |
 | **Group** | A visual container in the GUI that bundles nodes together. Groups can define their own input/output ports and be exported as reusable components. |
 
 ### Pipeline directory layout
@@ -78,7 +79,8 @@ my_pipeline/
 ├── cache/              # node outputs, per run-uuid and node
 │   └── <uuid>/<node_name>/outputs.yaml
 └── extern/
-    └── uuid.yaml       # unique id of this pipeline
+    ├── uuid.yaml       # unique id of this pipeline
+    └── <name>.yaml     # more externs (value: "..."), added in the GUI or by hand
 ```
 
 ---
@@ -294,6 +296,20 @@ message and the field goes back to the saved value — for example a cache or da
 there). Changing the base-node dirs or the available types updates the Components panel right
 away; if the graph then uses a node type the dirs no longer provide, a warning names it. Changing
 the cache or data dir does not move existing files.
+
+**Externs** (last section of that panel) are the pipeline's named values in `extern/<name>.yaml`,
+`uuid` included. Edit a value in place (saved when you leave the field), add one with a name
+(letters, digits, `_`) and a value, or delete one with ✕ (after confirming; inputs wired to it are
+cleared). `uuid` cannot be deleted; changing it asks first, because it names the cache folder — the
+pipeline then uses `cache/<new uuid>/`, and results in the old folder stay on disk unused. Values are
+stored as text.
+
+Every extern is also listed in the **Components** panel under **extern** (name and value). Drag or
+click one onto the canvas to get an *extern node*: a value source with one output, `value`. Wire it
+into node inputs — directly or through a group's input port. Nothing runs for it: the input is saved
+as `extern.<name>`, and the node gets the extern's **current** value each time it runs, so a changed
+value is used on the next run (there is one extern node per extern; selecting it lets you edit the
+value). Clicking its `value` output selects all its links, like a node's output. In node code every extern is available as `self.extern['name']`.
 
 Saving keeps your own edits to `graph_config.yaml`: the GUI (this panel and every change on the
 canvas), `kpl add` and agents rewrite only the top-level settings whose value changed — comments,
@@ -706,6 +722,7 @@ The `KNode` base class gives you:
 | `self.inputs['name'].value` | Read an input value (references are already resolved to concrete values when your node runs) |
 | `self.output_dir` | This node's cache directory (`cache/<uuid>/<node_name>/`) — write all result files here |
 | `self.data_dir` | The pipeline's shared `data/` directory |
+| `self.extern['name']` | The pipeline's externs (`extern/<name>.yaml`, e.g. `self.extern['uuid']`), read when the node starts |
 | `self.name`, `self.uuid` | Node instance name and pipeline UUID |
 | `self.save_output(name, value)` | Persist an output value — this is what downstream nodes receive |
 | `self.save_image(name, image)` | Convenience: save a numpy image (via cv2) into the output dir and register the path as output |

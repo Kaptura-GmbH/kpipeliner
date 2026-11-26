@@ -13,7 +13,9 @@ If it is missing, stop and tell the user to install kpipeliner first.
 
 - A **pipeline** is a directory containing `graph_config.yaml` (the graph), `data/`
   (shared input files), `cache/` (results), and `extern/uuid.yaml` (a unique id that
-  namespaces the cache). `kpl` always operates on the **current working directory**.
+  namespaces the cache). Every `extern/<name>.yaml` (`value: "..."`) is an **extern**: node code
+  reads it as `self.extern['name']`; an input value `extern.<name>` gets its current value when the
+  node runs (no dependency, no cache; a missing extern → warning, input left unset). `kpl` always operates on the **current working directory**.
   `data/` and `cache/` can be relocated via `data_dir` / `cache_dir` in
   `graph_config.yaml` (relative to the pipeline dir, or absolute).
 - A **node type** is a directory with exactly two required files: `node_config.yaml`
@@ -78,6 +80,9 @@ log_level: INFO              # DEBUG | INFO | OUTPUT | WARNING | ERROR — appli
                               # self.log()/print() in this pipeline (not per-node); log file at
                               # cache/<uuid>/<node>/log/run.log, appended across runs
 log_enabled: true            # false disables file logging entirely (self.log() still prints)
+# extern_nodes: [{name: color, position: [x, y], group: G}]   # GUI-only: extern nodes on the canvas
+#                             # (written only when there is one); wires from them are saved as
+#                             # input values `extern.<name>`
 
 inputs: []                  # node names marked as pipeline inputs  (metadata only)
 outputs: []                 # node names marked as pipeline outputs — NOT metadata-only:
@@ -293,6 +298,7 @@ if __name__ == "__main__":
 | `self.inputs['name'].value` | Input value. Type is NOT auto-cast except INT/FLOAT via CLI — cast defensively. |
 | `self.output_dir` | `cache/<uuid>/<node_name>/` — write all result files here, nowhere else. |
 | `self.data_dir` | The pipeline's shared `data/` directory (read input files from here). |
+| `self.extern['name']` | The pipeline's externs `{name: value}` from `extern/<name>.yaml` (incl. `uuid`). |
 | `self.name` / `self.uuid` | Node instance name / pipeline uuid. |
 | `self.save_output(name, value)` | REQUIRED for every declared output. Persists to `outputs.yaml`; this is what downstream nodes receive. Values must be YAML-serializable (use file paths, not objects). |
 | `self.save_image(name, img)` | Save a numpy/cv2 image to output_dir and register its path as output. |

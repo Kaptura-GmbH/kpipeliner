@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
+import ExternsSection from './ExternsSection.jsx'
 import PipelineProperties from './PipelineProperties'
 
 function formatSize(bytes) {
@@ -438,7 +439,7 @@ function IgnoreNodeEnvCheck({ checked, onChange }) {
   )
 }
 
-export default function PropertiesPanel({ node, selectedEdges, nodeTypes, edges, isRunning, nodeState, onUpdate, onUpdateEdge, onUpdateEdgesBulk, onGroupPortsChange, onExportGroup, onRun, onRunDebug, ignoreNodeEnv, onIgnoreNodeEnvChange, onRunGroup, availableGroups, onBindUnderlyingGroup, availableNodes, onBindUnderlyingNode, groupMembers, pipelineNodeIds, frozenIds, onSetFrozen, onPaletteChange }) {
+export default function PropertiesPanel({ node, selectedEdges, nodeTypes, edges, isRunning, nodeState, onUpdate, onUpdateEdge, onUpdateEdgesBulk, onGroupPortsChange, onExportGroup, onRun, onRunDebug, ignoreNodeEnv, onIgnoreNodeEnvChange, onRunGroup, availableGroups, onBindUnderlyingGroup, availableNodes, onBindUnderlyingNode, groupMembers, pipelineNodeIds, frozenIds, onSetFrozen, onPaletteChange, onExternsChange }) {
   const [inputValues, setInputValues] = useState({})
   const [titleVal, setTitleVal] = useState('')
   const [descVal, setDescVal] = useState('')
@@ -460,7 +461,7 @@ export default function PropertiesPanel({ node, selectedEdges, nodeTypes, edges,
   // Load cached outputs for the selected node, re-fetching whenever the node
   // finishes a run so the panel reflects fresh values without a re-select.
   useEffect(() => {
-    if (!node || node.type === 'groupNode') {
+    if (!node || node.type === 'groupNode' || node.type === 'externNode') {
       setCachedOutputs(null)
       return
     }
@@ -482,7 +483,20 @@ export default function PropertiesPanel({ node, selectedEdges, nodeTypes, edges,
     // Nothing selected: the pipeline's own settings (graph_config.yaml).
     return (
       <PipelineProperties nodeIds={pipelineNodeIds || []} frozenIds={frozenIds || []}
-        onSetFrozen={onSetFrozen} onPaletteChange={onPaletteChange} />
+        onSetFrozen={onSetFrozen} onPaletteChange={onPaletteChange} onExternsChange={onExternsChange} />
+    )
+  }
+
+  if (node.type === 'externNode') {
+    return (
+      <>
+        <div className="panel-header">Properties</div>
+        <div className="props-node-title">
+          {node.data?.extern_name}
+          <div className="props-node-type">extern — extern/{node.data?.extern_name}.yaml</div>
+        </div>
+        <ExternsSection key={node.data?.extern_name} only={node.data?.extern_name} onChange={onExternsChange} />
+      </>
     )
   }
 

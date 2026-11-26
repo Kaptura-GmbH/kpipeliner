@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import axios from 'axios'
+import ExternsSection from './ExternsSection.jsx'
 
 // Pipeline settings (graph_config.yaml's top-level keys), shown in the Properties
 // panel when nothing is selected. Every field saves on its own (on blur / Enter /
@@ -97,7 +98,7 @@ function PickList({ options, selected, onChange, empty }) {
   )
 }
 
-export default function PipelineProperties({ nodeIds, frozenIds, onSetFrozen, onPaletteChange }) {
+export default function PipelineProperties({ nodeIds, frozenIds, onSetFrozen, onPaletteChange, onExternsChange }) {
   const [data, setData] = useState(null)      // { settings, node_types, missing_types }
   const [loadErr, setLoadErr] = useState(null)
   const [msg, setMsg] = useState(null)        // { kind: 'ok' | 'error', text }
@@ -232,6 +233,8 @@ export default function PipelineProperties({ nodeIds, frozenIds, onSetFrozen, on
           onChange={v => save({ log_enabled: v })}
           hint="cache/<uuid>/<node>/log/run.log, appended across runs" />
       </div>
+
+      <ExternsSection onChange={onExternsChange} />
     </>
   )
 }

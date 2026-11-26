@@ -59,6 +59,7 @@ class KGraph:
         # relative to the pipeline dir, or absolute). None = key not set (the GUI then
         # falls back to the installation's group_base_nodes dir); only written when set.
         self.groups_dir = None
+        self.extern_nodes = None
         # Where this pipeline's cache/ and data/ live (graph_config.yaml
         # `cache_dir` / `data_dir`). Relative to the pipeline dir unless
         # absolute (starts with '/'). Defaults match the historical
@@ -163,6 +164,8 @@ class KGraph:
         self.load_default_base_nodes_dir = bool(cfg.get('load_default_base_nodes_dir', True))
         self.custom_base_nodes_dirs = cfg.get('custom_base_nodes_dirs', []) or []
         self.groups_dir = cfg.get('groups_dir') or None
+        # GUI-only extern nodes (positions): kept so a CLI/MCP save does not drop them.
+        self.extern_nodes = cfg.get('extern_nodes') or None
         self.cache_dir = cfg.get('cache_dir') or 'cache'
         self.data_dir = cfg.get('data_dir') or 'data'
         self.log_level = cfg.get('log_level') or 'INFO'
@@ -208,7 +211,7 @@ class KGraph:
             node.env_manager = None
             node.env_directory = '.venv'
             node.requirements = None
-            node.externals = self.externals
+            node.extern = self.externals
             node.uuid = self.externals.get('uuid', '123456789')
             node.node_dir = node_dir
             node.cache_dir = self.get_cache_dir()
@@ -261,6 +264,7 @@ class KGraph:
             'custom_base_nodes_dirs': self.custom_base_nodes_dirs or [],
             # only when set, so every other pipeline's graph_config.yaml stays byte-identical
             **({'groups_dir': self.groups_dir} if self.groups_dir else {}),
+            **({'extern_nodes': self.extern_nodes} if getattr(self, 'extern_nodes', None) else {}),
             'cache_dir': self.cache_dir or 'cache',
             'data_dir': self.data_dir or 'data',
             'log_level': self.log_level or 'INFO',
