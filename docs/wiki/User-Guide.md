@@ -373,7 +373,14 @@ The bottom panel shows live per-node progress bars, log lines, and the final run
 work like in a terminal: the level tag (`info` green, `warning` yellow, `error` red, `output`
 cyan) and the node name are colored, and colors your node prints itself (ANSI codes — standard,
 bright, 256-color and true color, bold/italic/underline) are shown as colors too. Other control
-sequences (cursor moves, clear-line) are left out, and printed text is always shown as text. The status strip shows the run queue and system load:
+sequences (cursor moves, clear-line) are left out, and printed text is always shown as text.
+
+You can scroll back while a run is still writing: as long as you are at the bottom the terminal
+follows new lines; scroll up and it stays exactly where you are reading, with a **↓ latest** button
+to jump back to the newest line and follow again. The terminal keeps the last 2000 lines — if the
+line you are reading gets dropped, the view stays at the oldest line still kept.
+
+The status strip shows the run queue and system load:
 
 ![Status bar, idle](images/status-bar-idle.png)
 

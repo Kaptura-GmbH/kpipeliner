@@ -42,12 +42,18 @@ export default function TerminalPanel({ logs, progress, systemStats, isRunning, 
       box.scrollTop = box.scrollHeight
       return
     }
-    const a = anchorRef.current
-    const idx = a ? logs.indexOf(a.entry) : -1
-    if (idx < 0) {                       // the line read was dropped / log cleared: follow again
+    if (logs.length === 0) {             // terminal cleared: follow again
       followRef.current = true
       setFollowing(true)
-      box.scrollTop = box.scrollHeight
+      return
+    }
+    const a = anchorRef.current
+    const idx = a ? logs.indexOf(a.entry) : -1
+    if (idx < 0) {
+      // The line being read was among the oldest ones dropped: stay at the oldest line still
+      // kept (no jump to the bottom — the user is still reading back).
+      box.scrollTop = 0
+      anchorRef.current = { entry: logs[0], offset: 0 }
       return
     }
     const el = box.children[idx]
