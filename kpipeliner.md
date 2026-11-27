@@ -82,7 +82,9 @@ log_level: INFO              # DEBUG | INFO | OUTPUT | WARNING | ERROR — appli
 log_enabled: true            # false disables file logging entirely (self.log() still prints)
 # extern_nodes: [{name: color, position: [x, y], group: G}]   # GUI-only: extern nodes on the canvas
 #                             # (written only when there is one); wires from them are saved as
-#                             # input values `extern.<name>`
+#                             # input values `extern.<name>`. An extern may have several nodes (same
+#                             # value): extra ones carry `id: extern__<name>_<n>`, and then each entry
+#                             # lists the inputs it is wired to directly (`inputs: [node.input]`)
 
 inputs: []                  # node names marked as pipeline inputs  (metadata only)
 outputs: []                 # node names marked as pipeline outputs — NOT metadata-only:

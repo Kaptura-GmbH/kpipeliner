@@ -308,8 +308,12 @@ Every extern is also listed in the **Components** panel under **extern** (name a
 click one onto the canvas to get an *extern node*: a value source with one output, `value`. Wire it
 into node inputs — directly or through a group's input port. Nothing runs for it: the input is saved
 as `extern.<name>`, and the node gets the extern's **current** value each time it runs, so a changed
-value is used on the next run (there is one extern node per extern; selecting it lets you edit the
-value). Clicking its `value` output selects all its links, like a node's output. In node code every extern is available as `self.extern['name']`.
+value is used on the next run; selecting the node lets you edit the value). An extern can be placed
+on the canvas **several times** (add it again from Components, or right-click → *Duplicate*), e.g.
+once next to each place that uses it: all of these nodes show the same value, and editing it through
+any one of them changes the extern — and so every node of it. Deleting one of them removes only its
+own wires; deleting the extern (in the pipeline panel) removes all of its nodes. Clicking its `value`
+output selects all its links, like a node's output. In node code every extern is available as `self.extern['name']`.
 
 Saving keeps your own edits to `graph_config.yaml`: the GUI (this panel and every change on the
 canvas), `kpl add` and agents rewrite only the top-level settings whose value changed — comments,

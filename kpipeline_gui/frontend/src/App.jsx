@@ -6,6 +6,7 @@ import GraphPanel from './components/GraphPanel.jsx'
 import ComponentPanel from './components/ComponentPanel.jsx'
 import PropertiesPanel from './components/PropertiesPanel.jsx'
 import TerminalPanel from './components/TerminalPanel.jsx'
+import { freeExternNodeId } from './nodes/ExternNode.jsx'
 
 const API = '/api'
 const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws`
@@ -1068,16 +1069,17 @@ export default function App() {
     const values = Object.fromEntries((list || []).map(e => [e.name, e.value]))
     let nds = nodesRef.current, eds = edgesRef.current
     if (deleted) {
-      const id = 'extern__' + deleted
+      // Every canvas node of that extern goes.
+      const ids = new Set(nds.filter(n => n.type === 'externNode' && n.data?.extern_name === deleted).map(n => n.id))
       const ref = 'extern.' + deleted
-      nds = nds.filter(n => n.id !== id).map(n => {
+      nds = nds.filter(n => !ids.has(n.id)).map(n => {
         const iv = n.data?.input_values
         if (!iv || !Object.values(iv).includes(ref)) return n
         return { ...n, data: { ...n.data, input_values: Object.fromEntries(
           Object.entries(iv).map(([k, v]) => [k, v === ref ? null : v])) } }
       })
-      eds = eds.filter(e => e.source !== id)
-      if (selectedNode?.id === id) setSelectedNode(null)
+      eds = eds.filter(e => !ids.has(e.source))
+      if (ids.has(selectedNode?.id)) setSelectedNode(null)
     }
     nds = nds.map(n => (n.type === 'externNode'
       ? { ...n, data: { ...n.data, value: values[n.data?.extern_name], missing: !(n.data?.extern_name in values) } }
@@ -1089,12 +1091,9 @@ export default function App() {
     const nt = nodeTypes.find(n => n.type === type)
     if (!nt) return
     if (nt.is_extern) {
-      // One canvas node per extern (its wires are saved as `extern.<name>` inputs).
-      const id = 'extern__' + nt.extern_name
-      if (nodesRef.current.some(n => n.id === id)) {
-        setLogs(prev => [...prev, { text: `Extern '${nt.extern_name}' is already on the canvas.`, cls: 'log-warn' }])
-        return
-      }
+      // An extern may sit on the canvas several times; every node shows the same
+      // extern/<name>.yaml (its wires are saved as `extern.<name>` inputs).
+      const id = freeExternNodeId(nt.extern_name, nodesRef.current)
       handleGraphChange([...nodesRef.current, {
         id, type: 'externNode', position: pos,
         data: { label: nt.extern_name, extern_name: nt.extern_name, value: nt.value, missing: false },

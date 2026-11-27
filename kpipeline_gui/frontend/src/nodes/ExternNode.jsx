@@ -3,6 +3,17 @@ import { Handle, Position } from 'reactflow'
 import './ExternNode.css'
 import { handleVars } from './IONode.jsx'
 
+// Canvas id for a new node of extern `name`: `extern__<name>`, else `extern__<name>_2`, `_3`, ...
+// (first one not taken by any node / group / extern node). An extern may have several nodes;
+// all of them show and edit the same extern/<name>.yaml (server.py saves which one a wire
+// comes from in `extern_nodes[].inputs` when there is more than one).
+export function freeExternNodeId(name, nodes) {
+  const taken = new Set(nodes.map(n => n.id))
+  let id = `extern__${name}`
+  for (let i = 2; taken.has(id); i++) id = `extern__${name}_${i}`
+  return id
+}
+
 // An extern (extern/<name>.yaml) placed on the canvas: a value source, nothing runs for it.
 // Its single output `value` wires into node inputs (also through group ports); the server
 // saves such an input as `extern.<name>`, and the runner gives the node the extern's CURRENT

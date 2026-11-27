@@ -13,7 +13,7 @@ import ReactFlow, {
 } from 'reactflow'
 import IONode from '../nodes/IONode.jsx'
 import GroupNode from '../nodes/GroupNode.jsx'
-import ExternNode from '../nodes/ExternNode.jsx'
+import ExternNode, { freeExternNodeId } from '../nodes/ExternNode.jsx'
 import { compareCategories } from './ComponentPanel.jsx'
 
 const nodeTypes = {
@@ -23,7 +23,7 @@ const nodeTypes = {
 }
 
 const REF_RE = /^nodes\.\w+\.\w+$/
-// `extern.<name>`: an input wired to the extern node `extern__<name>` (see ExternNode.jsx).
+// `extern.<name>`: an input wired to a node of extern <name> (see ExternNode.jsx).
 const EXTERN_REF_RE = /^extern\.(\w+)$/
 const EMPTY_HANDLE_COLORS = {}
 const EMPTY_HANDLE_SET = new Set()
@@ -44,12 +44,10 @@ function ContextMenu({ x, y, nodeId, isExtern, ioFlags, frozen, canEditUI, nodeT
         {nodeId ? (
           <>
             <div className="ctx-menu-label">Node: {nodeId}</div>
-            {!isExtern && (   /* an extern node runs nothing, and there is one per extern */
-              <>
-                <div className="ctx-menu-item" onClick={() => { onRunNode(nodeId); onClose() }}>▶ Run this node</div>
-                <div className="ctx-menu-item" onClick={() => { onDuplicateNode(nodeId); onClose() }}>⧉ Duplicate</div>
-              </>
+            {!isExtern && (   /* an extern node runs nothing */
+              <div className="ctx-menu-item" onClick={() => { onRunNode(nodeId); onClose() }}>▶ Run this node</div>
             )}
+            <div className="ctx-menu-item" onClick={() => { onDuplicateNode(nodeId); onClose() }}>⧉ Duplicate</div>
             {canEditUI && (
               <div className="ctx-menu-item" onClick={() => { onEditUI(nodeId); onClose() }}>✎ Edit UI</div>
             )}
@@ -971,18 +969,24 @@ function GraphInner({
     // away with the node, but the reference string in input_values is what the
     // server writes to graph_config.yaml — left alone it would be saved pointing
     // at a node that no longer exists.
-    // (`extern.<name>` counts as a reference to the extern node `extern__<name>`.)
-    const refOf = v => {
-      if (typeof v !== 'string') return null
-      if (REF_RE.test(v)) return v.split('.')[1]
+    // An `extern.<name>` input is cleared when its wire came from a deleted extern node, or when
+    // no node of that extern is left (an extern may have several nodes — deleting one must not
+    // clear what the others feed).
+    const leftExterns = new Set(nds.filter(n => n.type === 'externNode' && !idSet.has(n.id))
+      .map(n => n.data?.extern_name))
+    const cut = new Set(eds.filter(e => idSet.has(e.source) && !idSet.has(e.target))
+      .map(e => `${e.target}\u0000${e.targetHandle}`))
+    const gone = (nid, k, v) => {
+      if (typeof v !== 'string') return false
+      if (REF_RE.test(v)) return idSet.has(v.split('.')[1])
       const m = EXTERN_REF_RE.exec(v)
-      return m ? 'extern__' + m[1] : null
+      return !!m && (!leftExterns.has(m[1]) || cut.has(`${nid}\u0000${k}`))
     }
     const dropRefs = n => {
       const iv = n.data?.input_values
-      if (!iv || !Object.values(iv).some(v => idSet.has(refOf(v)))) return n
+      if (!iv || !Object.entries(iv).some(([k, v]) => gone(n.id, k, v))) return n
       const vals = {}
-      for (const [k, v] of Object.entries(iv)) vals[k] = idSet.has(refOf(v)) ? null : v
+      for (const [k, v] of Object.entries(iv)) vals[k] = gone(n.id, k, v) ? null : v
       return { ...n, data: { ...n.data, input_values: vals } }
     }
     onGraphChange(
@@ -1003,7 +1007,10 @@ function GraphInner({
       nds = nds.map(n => {
         if (n.id !== e.target) return n
         const vals = { ...(n.data?.input_values || {}) }
-        if (typeof vals[e.targetHandle] === 'string' && REF_RE.test(vals[e.targetHandle])) {
+        // `extern.<name>` too: left in input_values, the server would save it and the wire
+        // would come back on reload.
+        if (typeof vals[e.targetHandle] === 'string' &&
+            (REF_RE.test(vals[e.targetHandle]) || EXTERN_REF_RE.test(vals[e.targetHandle]))) {
           vals[e.targetHandle] = null
         }
         return { ...n, data: { ...n.data, input_values: vals } }
@@ -1110,13 +1117,15 @@ function GraphInner({
     const orig = nds.find(n => n.id === nodeId)
     if (!orig) return
     // `<name>_copy` (the node's own name, not its type); `_copy_2`, `_copy_3`, ... if taken.
+    // An extern node: another node of the same extern (same value), id `extern__<name>_<n>`.
     const taken = new Set(nds.map(n => n.id))
     let newId = `${orig.id}_copy`
     for (let i = 2; taken.has(newId); i++) newId = `${orig.id}_copy_${i}`
+    if (orig.type === 'externNode') newId = freeExternNodeId(orig.data?.extern_name, nds)
     onGraphChange([...nds, {
       ...orig, id: newId, parentNode: undefined, extent: undefined,
       position: { x: (orig.positionAbsolute?.x || orig.position.x) + 40, y: (orig.positionAbsolute?.y || orig.position.y) + 40 },
-      data: { ...orig.data, label: newId },
+      data: { ...orig.data, label: orig.type === 'externNode' ? orig.data?.label : newId },
     }], eds)
   }, [onGraphChange])
 

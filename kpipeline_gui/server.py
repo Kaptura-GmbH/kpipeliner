@@ -54,7 +54,9 @@ from kpipeline.src import kyaml  # noqa: E402
 from kpipeline.src.kextern import (  # noqa: E402
     list_externs, write_extern, delete_extern, extern_ref, extern_ref_name, NAME_RE as EXTERN_NAME_RE)
 
-#: Canvas id of the extern node for extern `name` (one per extern; type 'externNode').
+#: Canvas id of an extern node (type 'externNode'): `extern__<name>` for the first node of an
+#: extern, `extern__<name>_2`, `_3`, ... for further ones (an extern may sit on the canvas
+#: several times — every node shows/edits the same extern/<name>.yaml).
 EXTERN_NODE_PREFIX = 'extern__'
 from kpipeline.src.knode import (  # noqa: E402
     _LEVEL_NAME_TO_NUM, IGNORE_NODE_ENV_VAR, GUI_ACTIVE_PYTHON_VAR)
@@ -831,11 +833,34 @@ def get_graph():
         node_type_cfg_cache[ntype] = result
         return result
 
-    # Extern nodes (`extern_nodes:` — GUI-only value sources, see kextern.py): one per extern name.
+    # Extern nodes (`extern_nodes:` — GUI-only value sources, see kextern.py). An extern may
+    # have several nodes; each entry's canvas id = its `id:` (written only when it is not the
+    # default `extern__<name>`), made unique here if a hand edit made two entries clash.
+    # A node input `extern.<name>` is drawn from the extern node whose `inputs:` list names it
+    # (written only when the extern has more than one node), else from its first node.
     extern_values = {e['name']: e['value'] for e in list_externs(_workdir)}
     extern_nodes_cfg = [x for x in (cfg.get('extern_nodes') or [])
                         if isinstance(x, dict) and EXTERN_NAME_RE.match(str(x.get('name', '')))]
-    extern_on_canvas = {x['name'] for x in extern_nodes_cfg}
+    taken_ids = {str(n.get('name')) for n in cfg.get('nodes', []) or []} \
+        | {str(g.get('id')) for g in cfg.get('groups', []) or []}
+    extern_first = {}      # extern name -> canvas id of its first node
+    extern_wire_src = {}   # (node, input) -> canvas id of the extern node it is wired to
+    for x in extern_nodes_cfg:
+        cand = str(x.get('id') or '')
+        if not (cand and EXTERN_NAME_RE.match(cand)) or cand in taken_ids:
+            cand = EXTERN_NODE_PREFIX + x['name']
+            n = 2
+            while cand in taken_ids:
+                cand = f"{EXTERN_NODE_PREFIX}{x['name']}_{n}"
+                n += 1
+        taken_ids.add(cand)
+        x['_canvas_id'] = cand
+        extern_first.setdefault(x['name'], cand)
+        for w in x.get('inputs') or []:
+            node, _, inp = str(w).partition('.')
+            if node and inp:
+                extern_wire_src[(node, inp)] = (x['name'], cand)
+    extern_on_canvas = set(extern_first)
 
     all_node_names = {n.get('name') for n in cfg.get('nodes', []) or []}
     for node_cfg in cfg.get('nodes', []) or []:
@@ -939,7 +964,8 @@ def get_graph():
                 continue  # input is routed through a group port — link edge below
             ext = extern_ref_name(val)
             if ext is not None and ext in extern_on_canvas:
-                src = EXTERN_NODE_PREFIX + ext
+                wired = extern_wire_src.get((nid, inp['name']))
+                src = wired[1] if wired and wired[0] == ext else extern_first[ext]
                 edges.append({
                     'id': f'e_{src}_{nid}_value_{inp["name"]}', 'source': src, 'target': nid,
                     'sourceHandle': 'value', 'targetHandle': inp['name'],
@@ -999,7 +1025,7 @@ def get_graph():
     for x in extern_nodes_cfg:
         pos = x.get('position') or [0, 0]
         ext_node = {
-            'id': EXTERN_NODE_PREFIX + x['name'],
+            'id': x['_canvas_id'],
             'type': 'externNode',
             'position': {'x': pos[0], 'y': pos[1]},
             'data': {'label': x['name'], 'extern_name': x['name'],
@@ -1235,6 +1261,19 @@ async def save_graph(request_data: dict):
     # among them (X was deleted, or the file already carried a stale reference)
     # is dropped instead of written — it would point at nothing.
     saved_ids = {n['id'] for n in rf_nodes if n.get('type') not in ('groupNode', 'externNode')}
+    extern_count = {}
+    for ename in extern_ids.values():
+        extern_count[ename] = extern_count.get(ename, 0) + 1
+    # extern node id -> ['node.input', ...] it feeds by a direct wire (the edge that wins).
+    extern_direct = {}
+    extern_edges = {(e['source'], e['target'], e['targetHandle'])
+                    for e in plain_edges if e['source'] in extern_ids}
+    for (tgt, handle), resolved in edge_map.items():
+        if resolved is not None and resolved[0] in extern_ids and tgt in saved_ids \
+                and (resolved[0], tgt, handle) in extern_edges:
+            extern_direct.setdefault(resolved[0], []).append(f'{tgt}.{handle}')
+    for lst in extern_direct.values():
+        lst.sort()
     ref_re = re.compile(r'^nodes\.(\w+)\.(\w+)$')
 
     def _dangling(value):
@@ -1251,9 +1290,17 @@ async def save_graph(request_data: dict):
         if n.get('type') == 'externNode':
             ename = extern_ids.get(nid)
             if ename and EXTERN_NAME_RE.match(str(ename)):
-                entry = {'name': ename, 'position': [pos.get('x', 0), pos.get('y', 0)]}
+                entry = {'name': ename}
+                if nid != EXTERN_NODE_PREFIX + ename:
+                    entry['id'] = nid
+                entry['position'] = [pos.get('x', 0), pos.get('y', 0)]
                 if parent:
                     entry['group'] = parent
+                if extern_count[ename] > 1:
+                    # Several nodes of this extern: which one each direct wire comes from
+                    # (the input itself only says `extern.<name>`). Wires through group
+                    # ports are kept by group_links already.
+                    entry['inputs'] = extern_direct.get(nid, [])
                 cfg_extern_nodes.append(entry)
             continue
 
