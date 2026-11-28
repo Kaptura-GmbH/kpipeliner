@@ -7,7 +7,7 @@ Build and run pipelines from the CLI (`kpl`), a visual web GUI, or hand them
 over to an LLM through MCP.
 
 ![kpipeliner GUI](docs/wiki/images/gui-overview.png)
-
+ 
 ## Highlights
 
 - **Graph = YAML.** Connections are just strings (`nodes.<name>.<output>`) —
