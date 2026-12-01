@@ -9,8 +9,10 @@ export function compareCategories(a, b) {
   return a.localeCompare(b)
 }
 
-export default function ComponentPanel({ nodeTypes, onAddNode }) {
+export default function ComponentPanel({ nodeTypes, onAddNode, onEditBaseNode }) {
   const [search, setSearch] = useState('')
+  // Right-click on a base node type: {x, y, type} — "Edit base node" opens the base node window.
+  const [menu, setMenu] = useState(null)
   const [collapsed, setCollapsed] = useState({})
 
   const filtered = useMemo(() => {
@@ -62,6 +64,11 @@ export default function ComponentPanel({ nodeTypes, onAddNode }) {
               draggable
               onDragStart={e => handleDragStart(e, n.type)}
               onClick={() => onAddNode(n.type)}
+              onContextMenu={e => {
+                if (n.is_group || n.is_extern || !onEditBaseNode) return
+                e.preventDefault()
+                setMenu({ x: e.clientX, y: e.clientY, type: n.type })
+              }}
             >
               <span className="node-icon">{n.is_group ? '⊞' : n.is_extern ? '❖' : '◈'}</span>
               {n.is_extern ? n.extern_name : n.type}
@@ -77,6 +84,16 @@ export default function ComponentPanel({ nodeTypes, onAddNode }) {
           ))}
         </div>
       ))}
+      {menu && (
+        <>
+          <div style={{ position: 'fixed', inset: 0, zIndex: 9997 }} onClick={() => setMenu(null)}
+            onContextMenu={e => { e.preventDefault(); setMenu(null) }} />
+          <div className="ctx-menu" style={{ top: menu.y, left: menu.x, zIndex: 9998 }}>
+            <div className="ctx-menu-label">{menu.type}</div>
+            <div className="ctx-menu-item" onClick={() => { onEditBaseNode(menu.type); setMenu(null) }}>✎ Edit base node</div>
+          </div>
+        </>
+      )}
       {Object.keys(byCategory).length === 0 && (
         <div style={{ padding: '16px', fontSize: '12px', color: '#718096' }}>
           {nodeTypes.length === 0 ? 'No node types installed.' : 'No results.'}

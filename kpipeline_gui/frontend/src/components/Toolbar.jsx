@@ -6,7 +6,7 @@ const PANEL_TOGGLES = [
   { key: 'bottom', label: 'Terminal' },
 ]
 
-export default function Toolbar({ isRunning, wsConnected, selectedNode, onRun, onRunDebug, onStop, onRunSelected, onReset, onClearCache, panelVisible, onTogglePanel }) {
+export default function Toolbar({ isRunning, wsConnected, selectedNode, onRun, onRunDebug, onStop, onRunSelected, onReset, onClearCache, panelVisible, onTogglePanel, onCreateNode }) {
   return (
     <div className="toolbar">
       <img src={logo} alt="kpipeliner" className="app-logo" />
@@ -47,6 +47,13 @@ export default function Toolbar({ isRunning, wsConnected, selectedNode, onRun, o
         title="Clear cache for non-frozen nodes"
       >
         ⊗ Clear Cache
+      </button>
+
+      <div className="toolbar-sep" />
+
+      <button className="btn btn-create-node" onClick={onCreateNode}
+        title="Create a new base node type: its inputs/outputs, settings, script and UI layout">
+        ＋ Create node
       </button>
 
       <div className="toolbar-right">

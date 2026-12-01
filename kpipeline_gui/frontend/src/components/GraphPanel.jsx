@@ -136,7 +136,7 @@ function GraphInner({
   onGraphChange, onSelectNode, onSelectEdges,
   selectedNode, selectedEdges, onNodeRename,
   onRunNode, onDeleteNode,
-  onAddGroupNode, onAddNodeAtPosition,
+  onAddGroupNode, onAddNodeAtPosition, onEditNodeUI,
   onToggleIOFlag,
   guiConfig,
 }) {
@@ -1033,6 +1033,7 @@ function GraphInner({
       if (e.key !== 'Delete') return
       const tag = e.target?.tagName
       if (tag === 'INPUT' || tag === 'TEXTAREA' || e.target?.isContentEditable) return
+      if (e.target?.closest?.('.nokey')) return   // typed in the base node window, not on the canvas
       const selNodes = localNodesRef.current.filter(n => n.selected)
       const selEdges = localEdgesRef.current.filter(ed => ed.selected)
       if (selNodes.length === 0 && selEdges.length === 0) return
@@ -1073,19 +1074,10 @@ function GraphInner({
     })
   }, [])
 
-  // Opens the designer in a NEW tab. The tab is opened right away, inside the click — browsers
-  // block a window opened after an async request — and pointed at the designer once it is up.
-  const editNodeUI = useCallback(nodeType => {
-    const tab = window.open('', '_blank')
-    axios.post('/api/kwui/design', { node_type: nodeType }).then(r => {
-      const url = `${window.location.protocol}//${window.location.hostname}:${r.data.port}`
-      if (tab) tab.location.href = url
-      else window.open(url, '_blank')
-    }).catch(err => {
-      if (tab) tab.close()
-      window.alert(`Could not open the UI designer: ${err.response?.data?.error || err.message}`)
-    })
-  }, [])
+  // Opens the base node window of this node's type on its UI layout tab: the designer is shown
+  // inside the GUI and reached through the GUI's own port (kpipeline_gui/node_editor.py). The old
+  // separate-tab designer (POST /api/kwui/design, its own port) is still served for other callers.
+  const editNodeUI = useCallback(nodeType => onEditNodeUI?.(nodeType), [onEditNodeUI])
 
   // ── Sidebar drag-and-drop ─────────────────────────────────────────────────
   const handleDrop = useCallback(e => {

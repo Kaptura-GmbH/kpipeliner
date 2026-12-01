@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef, useCallback } from 'react'
+import { useState, useEffect, useRef, useCallback, lazy, Suspense } from 'react'
 import axios from 'axios'
 import { hasAnsi, parseAnsi, stripAnsi } from './ansi'
 import Toolbar from './components/Toolbar.jsx'
@@ -7,6 +7,8 @@ import ComponentPanel from './components/ComponentPanel.jsx'
 import PropertiesPanel from './components/PropertiesPanel.jsx'
 import TerminalPanel from './components/TerminalPanel.jsx'
 import { freeExternNodeId } from './nodes/ExternNode.jsx'
+// The base node window (and the code editor inside it) is downloaded only when it is opened.
+const NodeWindow = lazy(() => import('./nodewin/NodeWindow.jsx'))
 
 const API = '/api'
 const WS_URL = `${window.location.protocol === 'https:' ? 'wss' : 'ws'}://${window.location.host}/ws`
@@ -86,6 +88,8 @@ function ResizeHandle({ orientation, onResize, style, className = '' }) {
 
 export default function App() {
   const [nodeTypes, setNodeTypes] = useState([])
+  // Base node window: null, or {mode: 'create'} / {mode: 'edit', type, tab?}
+  const [nodeWindow, setNodeWindow] = useState(null)
   const [guiConfig, setGuiConfig] = useState(DEFAULT_GUI_CONFIG)
   const [nodes, setNodes] = useState([])
   const [edges, setEdges] = useState([])
@@ -417,6 +421,7 @@ export default function App() {
       // Text fields keep the browser's own text undo.
       const t = e.target
       if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) return
+      if (t?.closest?.('.nokey')) return     // e.g. the base node window's code editor (its own undo)
       e.preventDefault()
       if (e.shiftKey) redo()
       else undo()
@@ -1087,6 +1092,15 @@ export default function App() {
     handleGraphChange(nds, eds)
   }
 
+  // A base node was created/changed in the base node window: list it in Components and, when the
+  // canvas uses that type, reload the graph so its nodes show the new inputs/outputs/slots.
+  function handleBaseNodeSaved(type, mode) {
+    setNodeWindow(null)
+    axios.get(`${API}/nodes`).then(r => setNodeTypes(r.data)).catch(() => {})
+    if (mode === 'edit' && nodesRef.current.some(n => n.data?.node_type === type)) loadGraph()
+    setLogs(prev => [...prev, { text: `Base node '${type}' ${mode === 'create' ? 'created' : 'saved'}.`, cls: 'log-output' }])
+  }
+
   function addNodeOfType(type, pos) {
     const nt = nodeTypes.find(n => n.type === type)
     if (!nt) return
@@ -1162,6 +1176,7 @@ export default function App() {
           onRunSelected={() => handleRun(false)}
           panelVisible={panelVisible}
           onTogglePanel={togglePanel}
+          onCreateNode={() => setNodeWindow({ mode: 'create' })}
         />
       </div>
 
@@ -1171,6 +1186,7 @@ export default function App() {
           <ComponentPanel
             nodeTypes={nodeTypes}
             onAddNode={(type) => addNodeOfType(type, { x: 100 + Math.random() * 200, y: 100 + Math.random() * 200 })}
+            onEditBaseNode={(type) => setNodeWindow({ mode: 'edit', type })}
           />
         </div>
       )}
@@ -1218,6 +1234,7 @@ export default function App() {
             handleGraphChange([...nodes, grp], edges)
           }}
           onAddNodeAtPosition={addNodeOfType}
+          onEditNodeUI={(type) => setNodeWindow({ mode: 'edit', type, tab: 'layout' })}
           onToggleIOFlag={(nid, key) => {
             const n = nodes.find(x => x.id === nid)
             if (n && n.type !== 'groupNode') handleNodeUpdate(nid, { [key]: !n.data?.[key] })
@@ -1260,6 +1277,18 @@ export default function App() {
             onExternsChange={handleExternsChange}
           />
         </div>
+      )}
+
+      {nodeWindow && (
+        <Suspense fallback={<div className="confirm-overlay"><div className="confirm-dialog">Loading the node window…</div></div>}>
+          <NodeWindow
+            key={JSON.stringify(nodeWindow)}
+            request={nodeWindow}
+            nodeTypes={nodeTypes}
+            onClose={() => setNodeWindow(null)}
+            onSaved={handleBaseNodeSaved}
+          />
+        </Suspense>
       )}
 
       {missingPrompt && (

@@ -466,6 +466,31 @@ routes through `gin-`/`gout-` ports; see §4.3.
 
 ---
 
+### 3.9 Creating and editing base nodes in the GUI
+
+**＋ Create node** (top bar) opens the *base node window* on top of the GUI. To change an existing node
+type, right-click it in the **Components** panel → **Edit base node**. Nothing is written until you press
+**Save**; **Cancel** (or Esc) leaves everything as it was and asks first if you changed something.
+
+The window has three tabs:
+
+| Tab | What you do there |
+|---|---|
+| **Node property** | Top left: the node's **inputs** (name, type, default, description) and **outputs** — **+ Input** / **+ Output** add one. Top right: a live preview of the node exactly as the pipeline canvas draws it, including its underlying node / group slots (the bound node or group is drawn beside it, inert, as on the canvas). Below: every `node_config.yaml` setting, starting with the **name**: location (base-node directory + category, for a new node), description, author, version, date, **Web UI (kwui)** (+ what happens on a crash), underlying node and group slots, and the Python environment. Settings the form does not know are kept as they are. |
+| **Script** | `node.py` in a code editor with VS Code's dark colours (CodeMirror 6): Python colours, line numbers, search (Ctrl+F), Tab / Shift+Tab indent, and completion of the kpipeliner API — type `self.` (or Ctrl+Space) for `save_output`, `log`, `send_status_message`, `inputs`, `extern`, …; `self.inputs['` offers this node's own input names, `self.ui.` the kwui widgets and methods, `self.extern['` the pipeline's externs. **Ctrl+S** saves the node. |
+| **UI layout** | Only when *Web UI (kwui)* is on: kwebui's layout designer (§8.6), shown inside the window. It runs on a port of its own, but the browser only talks to the GUI's port — the GUI forwards — so it also works when only the GUI's port is reachable. |
+
+- **Save** of a new node is refused when its name is already in the list (also a node type in the shared
+  directory) or not made of letters, digits and `_`. A new node starts from the same template as
+  `kpl base_node create` (input `input_param`, output `result`) and runs as created.
+- The **name** of an existing node cannot be changed here: every pipeline refers to the node type by it.
+  Create a new node instead.
+- **Location**: the pipeline's own `custom_base_nodes_dirs` are listed first, then the shared default
+  directory (marked *shared*). The category is the sub-folder (existing ones are suggested). Editing a
+  node in the shared directory changes it for every pipeline on this machine — the window says so.
+- `node_config.yaml` keeps your comments: only the settings you changed are rewritten.
+- After saving a node type that the canvas uses, its nodes show the new inputs/outputs right away.
+
 ## 4. Groups & Reusable Components
 
 Groups keep large pipelines organized: they bundle related nodes into a labeled box that can be collapsed to a single node — and exported for reuse in other pipelines.
@@ -571,6 +596,9 @@ each one to an actual group in **this** pipeline.
 ---
 
 ## 5. Creating a Custom Node
+
+> In the GUI, **＋ Create node** does all of this in one window (§3.9). The steps below are the
+> command-line / by-hand way and explain what the window writes.
 
 A node type is just a directory with two files:
 
@@ -1278,13 +1306,14 @@ you can lay it out in the browser and let the node load it.
 kpl kwui design <node_type>        # opens the editor on <node folder>/ui.layout.json
 ```
 
-In the GUI, **right-click a `UI` node → Edit UI** does the same and opens the editor in a new tab
-(the entry only appears when kwebui with edit mode is installed). The layout is saved as
-`ui.layout.json` in the node type's own folder, next to `node.py`.
+In the GUI, **right-click a `UI` node → Edit UI** opens the base node window (§3.9) on its **UI layout**
+tab, with the same editor inside the window (the entry only appears when kwebui with edit mode is
+installed). The layout is saved as `ui.layout.json` in the node type's own folder, next to `node.py`.
 
 In the editor: right-click inside a container to insert a widget, click a widget to change its
 properties, drag to move or reorder, drag the gap between two columns to resize. Everything is saved
-to the file immediately — there is no save button. Give each widget an **id** (that is the name your
+to the file immediately — there is no save button. (In the GUI's base node window the editor works on
+a draft: the window's **Save** puts it into the node, **Cancel** discards it.) Give each widget an **id** (that is the name your
 code will use) and, for buttons and other callbacks, type the **name of a method** of your node in the
 *Handlers* field.
 

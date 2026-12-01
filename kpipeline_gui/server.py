@@ -2033,6 +2033,24 @@ async def ws_endpoint(ws: WebSocket):
 
 
 # ---------------------------------------------------------------------------
+# Base node window: read/create/save node types + the layout designer bridge (node_editor.py).
+# Registered before the SPA catch-all below, which would otherwise answer its paths.
+# ---------------------------------------------------------------------------
+
+from kpipeline_gui import node_editor  # noqa: E402
+
+app.include_router(node_editor.build_router(lambda: _workdir, lambda host, start: _find_free_port(host, start)))
+
+
+@app.on_event('shutdown')
+async def _stop_layout_sessions_on_shutdown():
+    node_editor.stop_layout_sessions()
+
+
+atexit.register(node_editor.stop_layout_sessions)
+
+
+# ---------------------------------------------------------------------------
 # Static frontend
 # ---------------------------------------------------------------------------
 

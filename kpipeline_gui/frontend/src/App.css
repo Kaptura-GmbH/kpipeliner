@@ -145,6 +145,8 @@
 .btn.btn-reset:hover { background: #2d3748; }
 .btn.btn-cache { background: #553c6b; border-color: #553c6b; }
 .btn.btn-cache:hover { background: #3d2a52; }
+.btn.btn-create-node { background: #2c7a7b; border-color: #2c7a7b; }
+.btn.btn-create-node:hover { background: #285e61; }
 .btn:disabled { opacity: .4; cursor: default; }
 .toolbar-sep { width: 1px; height: 24px; background: #4a5568; margin: 0 4px; }
 

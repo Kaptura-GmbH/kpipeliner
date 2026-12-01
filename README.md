@@ -104,3 +104,10 @@ Run any command with `--help` for its full option list.
 ## License
 
 Apache License 2.0 — see [LICENSE](LICENSE).
+
+The web GUI bundles third-party code (React, React Flow, d3, axios and — for the base node window's
+code editor — CodeMirror 6 with its Lezer parsers) under MIT, ISC and BSD-3-Clause. Their notices
+ship with the package in
+[`kpipeline_gui/frontend/dist/licenses/`](kpipeline_gui/frontend/dist/licenses/); the GUI build
+generates them from what it actually bundles and fails on a licence outside its allow-list
+(`kpipeline_gui/frontend/vite.config.js`).
